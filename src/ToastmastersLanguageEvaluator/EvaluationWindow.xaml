@@ -63,7 +63,7 @@
             </StackPanel>
         </Grid>
 
-        <!-- The 5-minute script. Per-speaker feedback is only saved as .md files in the output folder. -->
+        <!-- The 5-minute script. Per-speaker feedback is only saved as .html files in the output folder. -->
         <Grid Grid.Row="2" RowSpacing="6">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*" />

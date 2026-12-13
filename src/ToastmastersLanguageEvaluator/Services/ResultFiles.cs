@@ -13,7 +13,7 @@ public sealed record ResultView(
 /// <summary>
 /// File layout (in the day folder; one set per provider and day, "Ask again" replaces it):
 ///   Gemini_script_20261210.txt
-///   Gemini_feedback_20261210_01_Wade.md   (one per speaker)
+///   Gemini_feedback_20261210_01_Wade.html (one per speaker; the LLM writes Markdown, rendered by FeedbackHtml)
 ///   Gemini_slides_20261210.html
 /// Results saved by earlier versions (LanguageEvaluation_Gemini_HHmmss_*) can still be opened.
 /// </summary>
@@ -35,7 +35,7 @@ public static class ResultFiles
 
         // A new answer replaces today's result of this provider: drop its old feedback files and deck,
         // so no stale file (a removed speaker, slides of the old script) is left behind.
-        foreach (var old in Directory.GetFiles(folder, $"{p}_feedback_{date}_*.md")) File.Delete(old);
+        foreach (var old in FeedbackFiles(folder, $"{p}_feedback_{date}_*")) File.Delete(old);
         string slidesPath = Path.Combine(folder, $"{p}_slides_{date}.html");
         if (File.Exists(slidesPath)) File.Delete(slidesPath);
 
@@ -46,10 +46,8 @@ public static class ResultFiles
         foreach (var (n, markdown) in r.Feedback)
         {
             string name = speakerNames.GetValueOrDefault(n, $"Speaker {n}");
-            string path = Path.Combine(folder, $"{p}_feedback_{date}_{n:00}_{SafeFileName(name)}.md");
-            File.WriteAllText(path,
-                $"# Language feedback for {name}\n\n_Toastmasters Language Evaluation · {created:yyyy-MM-dd}_\n\n{markdown}\n",
-                Encoding.UTF8);
+            string path = Path.Combine(folder, $"{p}_feedback_{date}_{n:00}_{SafeFileName(name)}.html");
+            File.WriteAllText(path, FeedbackHtml.Render(name, created, markdown), Encoding.UTF8);
             files.Add(path);
         }
 
@@ -69,23 +67,28 @@ public static class ResultFiles
             {
                 provider = m.Groups["provider"].Value;
                 string date = m.Groups["date"].Value;
-                feedbackPattern = $"{provider}_feedback_{date}_*.md";
+                feedbackPattern = $"{provider}_feedback_{date}_*";
                 slidesPath = Path.Combine(folder, $"{provider}_slides_{date}.html");
             }
             else if ((m = LegacyScriptName.Match(f.Name)).Success)
             {
                 provider = m.Groups["provider"].Value;
                 string prefix = f.FullName[..^"_script.txt".Length];
-                feedbackPattern = Path.GetFileName(prefix) + "_feedback_*.md";
+                feedbackPattern = Path.GetFileName(prefix) + "_feedback_*";
                 slidesPath = prefix + "_slides.html";
             }
             else continue;
 
-            var files = Directory.GetFiles(folder, feedbackPattern).Order().ToList();
+            var files = FeedbackFiles(folder, feedbackPattern).Order().ToList();
             return new ResultView(provider, "", f.LastWriteTime, File.ReadAllText(f.FullName), f.FullName, files, slidesPath);
         }
         return null;
     }
+
+    /// <summary>Feedback files matching the pattern: .html, or .md from versions before 2026-12-11.</summary>
+    private static IEnumerable<string> FeedbackFiles(string folder, string pattern) =>
+        Directory.GetFiles(folder, pattern).Where(f =>
+            f.EndsWith(".html", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".md", StringComparison.OrdinalIgnoreCase));
 
     public static string SafeFileName(string name)
     {

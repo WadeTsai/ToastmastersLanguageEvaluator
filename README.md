@@ -20,14 +20,14 @@ in a Toastmasters club of non-native English speakers.
   - a **5-minute script** (editable, word count and estimated reading time), with **Speak** (Windows TTS, voice and rate selectable),
   - (not shown in the window) one **feedback file per speaker** in the output folder, written to that speaker
     (corrections table "What you said → A native speaker would say → Why", good expressions, filler words,
-    suggestions), ready to send: `Gemini_feedback_yyyyMMdd_NN_Name.md`.
+    suggestions), as a styled HTML page ready to send or print: `Gemini_feedback_yyyyMMdd_NN_Name.html`.
   - an **Open slides** button (**Create slides** for a result that has no deck yet): an HTML slide deck in the default browser – a slide per correction
     ("We heard" → "A native speaker would say", changed words struck through / highlighted), great expressions,
     filler-word chart and takeaways. Navigate with ← → / Space / a presentation clicker, F for full screen,
     Ctrl+P prints one slide per page.
     Gemini returns the slide content as JSON in an `===SLIDES===` part (or in a separate request if that part is missing);
     the app renders the HTML.
-  Everything is also saved to the day folder as `{Provider}_script_yyyyMMdd.txt`, `{Provider}_feedback_yyyyMMdd_NN_Name.md`
+  Everything is also saved to the day folder as `{Provider}_script_yyyyMMdd.txt`, `{Provider}_feedback_yyyyMMdd_NN_Name.html`
   and `{Provider}_slides_yyyyMMdd.html` (Provider = `Gemini` or `Muse`); asking the same provider again on the same day
   replaces that set. Only one result window and one Settings window are open at a time
   (opening again brings the existing one to the front).
@@ -102,6 +102,7 @@ src/ToastmastersLanguageEvaluator/
     LlmService.cs             Gemini generateContent + Meta Muse (OpenAI-compatible) clients, model fallback
     ResultFiles.cs            result file names, save / load latest
     SlidesBuilder.cs          slide JSON → self-contained HTML deck
+    FeedbackHtml.cs           per-speaker feedback (Markdown from the LLM) → HTML page (Markdig)
   Assets/                     Toastmasters logo (app icon + header)
     SettingsService.cs        settings.json + DPAPI-encrypted keys, default prompts
 ```

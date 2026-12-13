@@ -41,6 +41,8 @@
     <PackageReference Include="NAudio.Lame" Version="2.1.0" />
     <!-- DPAPI for storing API keys encrypted -->
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.0" />
+    <!-- Markdown (LLM feedback) to HTML -->
+    <PackageReference Include="Markdig" Version="0.40.0" />
   </ItemGroup>
 
 </Project>
