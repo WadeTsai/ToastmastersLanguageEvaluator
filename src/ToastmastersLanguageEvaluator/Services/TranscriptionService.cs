@@ -44,19 +44,49 @@ public sealed class TranscriptionService : IDisposable
         bool crashedLastTime = File.Exists(CrashMarker);
         var gpu = s.UseGpu && !crashedLastTime ? GpuInfo.Query() : null;
 
+        // Exactly ONE runtime is listed: when a runtime fails to load, Whisper.net loads the next one,
+        // and loading a second ggml copy into the process trips GGML_ASSERT(prev != ggml_uncaught_exception)
+        // in ggml.cpp, which aborts the app. So a GPU runtime is only picked when its CUDA DLLs load.
+        RuntimeLibrary runtime = RuntimeLibrary.Cpu;
         if (gpu is { } g)
         {
-            RuntimeOptions.RuntimeLibraryOrder = g.Major * 10 + g.Minor >= 75
-                ? [RuntimeLibrary.Cuda, RuntimeLibrary.Cuda12, RuntimeLibrary.Cpu]
-                : [RuntimeLibrary.Cuda12, RuntimeLibrary.Cpu];
-            _gpuNote = $"{g.Name}, sm_{g.Major}{g.Minor}";
+            AddCudaToolkitToPath();
+            bool cuda13Ok = g.Major * 10 + g.Minor >= 75 && CanLoad("cublas64_13.dll");
+            bool cuda12Ok = CanLoad("cublas64_12.dll") && CanLoad("cudart64_12.dll");
+            runtime = cuda13Ok ? RuntimeLibrary.Cuda : cuda12Ok ? RuntimeLibrary.Cuda12 : RuntimeLibrary.Cpu;
+            _gpuNote = runtime != RuntimeLibrary.Cpu
+                ? $"{g.Name}, sm_{g.Major}{g.Minor}"
+                : $"{g.Name} found, but the NVIDIA CUDA Toolkit (cuBLAS) is not installed";
         }
         else
         {
-            RuntimeOptions.RuntimeLibraryOrder = [RuntimeLibrary.Cpu];
             _gpuNote = crashedLastTime ? "GPU init crashed last time → CPU (delete gpu-load.pending to retry)"
                      : s.UseGpu ? "no NVIDIA GPU found" : "GPU disabled";
         }
+        RuntimeOptions.RuntimeLibraryOrder = [runtime];
+    }
+
+    private static bool CanLoad(string dll)
+    {
+        if (!System.Runtime.InteropServices.NativeLibrary.TryLoad(dll, out var h)) return false;
+        System.Runtime.InteropServices.NativeLibrary.Free(h);
+        return true;
+    }
+
+    /// <summary>
+    /// The CUDA installer puts its bin folder on the machine PATH, but a process started from an
+    /// already-open terminal still has the old PATH. Read CUDA_PATH from the registry and add it.
+    /// </summary>
+    private static void AddCudaToolkitToPath()
+    {
+        string? cuda = Environment.GetEnvironmentVariable("CUDA_PATH")
+                    ?? Environment.GetEnvironmentVariable("CUDA_PATH", EnvironmentVariableTarget.Machine);
+        if (string.IsNullOrEmpty(cuda)) return;
+        string path = Environment.GetEnvironmentVariable("PATH") ?? "";
+        foreach (var dir in new[] { Path.Combine(cuda, "bin", "x64"), Path.Combine(cuda, "bin") })
+            if (Directory.Exists(dir) && !path.Contains(dir, StringComparison.OrdinalIgnoreCase))
+                path = dir + ";" + path;
+        Environment.SetEnvironmentVariable("PATH", path);
     }
 
     private void SetStatus(string s)

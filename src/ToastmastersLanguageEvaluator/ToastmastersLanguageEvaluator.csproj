@@ -19,6 +19,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- This repo uses SHA-256 git object format; SourceLink only accepts SHA-1
+         commit hashes and fails the build, so it is disabled. -->
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
   <ItemGroup>
