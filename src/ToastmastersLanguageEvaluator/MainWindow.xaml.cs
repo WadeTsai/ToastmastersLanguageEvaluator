@@ -355,7 +355,12 @@ public sealed partial class MainWindow : Window
         }
 
         ResultView? existing = null;
-        try { existing = ResultFiles.LoadLatest(TodayFolder); }
+        try
+        {
+            existing = ResultFiles.LoadLatest(TodayFolder);
+            if (existing != null)
+                existing = ResultFiles.RepairUnsplit(existing, _speakers.ToDictionary(s => s.Index, s => s.DisplayName));
+        }
         catch (Exception ex) { await ShowErrorAsync("Cannot read the saved result", ex.Message); }
         if (existing != null)
         {

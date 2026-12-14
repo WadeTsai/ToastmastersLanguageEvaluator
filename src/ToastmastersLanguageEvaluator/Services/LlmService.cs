@@ -264,6 +264,11 @@ public sealed class LlmService
         @"^[ \t#*>`]*={3,}[ \t]*(?<name>SCRIPT|ANALYSIS|SLIDES|FEEDBACK)(?:[ \t]*[:#-]?[ \t]*(?:SPEAKER[ \t]*)?(?<n>\d+))?[^=\r\n]*={3,}[ \t*`]*$",
         RegexOptions.Multiline | RegexOptions.IgnoreCase);
 
+    // A marker anywhere in a line, e.g. "===FEEDBACK 1===", "=== FEEDBACK: Speaker 2 ===", "===SLIDES===".
+    private static readonly Regex InlineMarker = new(
+        @"={3,}[ \t]*(?:SCRIPT|ANALYSIS|SLIDES|FEEDBACK)\b[^=\r\n]{0,40}={3,}",
+        RegexOptions.IgnoreCase);
+
     public sealed record Parts(string Script, IReadOnlyDictionary<int, string> Feedback, string Slides);
 
     /// <summary>
@@ -272,6 +277,10 @@ public sealed class LlmService
     /// </summary>
     public static Parts Split(string raw)
     {
+        // Models sometimes glue a marker to the previous/next sentence ("…Evening!===FEEDBACK 1===Wade, …").
+        // Put every marker on its own line first so MarkerLine finds it.
+        raw = SettingsService.Lf(raw);
+        raw = InlineMarker.Replace(raw, m => "\n" + m.Value.Trim() + "\n");
         var matches = MarkerLine.Matches(raw);
         var parts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var feedback = new SortedDictionary<int, string>();
@@ -294,6 +303,8 @@ public sealed class LlmService
         string script = parts.GetValueOrDefault("SCRIPT", "");
         // No markers at all: show everything as the script rather than nothing.
         if (matches.Count == 0) script = raw.Trim();
+        // No ===SCRIPT=== marker (models sometimes drop the first one): the text before the first marker is the script.
+        else if (script.Length == 0) script = raw[..matches[0].Index].Trim();
         return new Parts(script, feedback, parts.GetValueOrDefault("SLIDES", ""));
     }
 }

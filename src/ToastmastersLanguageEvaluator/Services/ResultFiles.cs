@@ -42,16 +42,43 @@ public static class ResultFiles
         string scriptPath = Path.Combine(folder, $"{p}_script_{date}.txt");
         File.WriteAllText(scriptPath, r.Script, Encoding.UTF8);
 
+        var files = WriteFeedback(folder, $"{p}_feedback_{date}", created, r.Feedback, speakerNames);
+        return new ResultView(p, r.Model, created, r.Script, scriptPath, files, slidesPath);
+    }
+
+    private static List<string> WriteFeedback(string folder, string prefix, DateTime created,
+        IReadOnlyDictionary<int, string> feedback, IReadOnlyDictionary<int, string> speakerNames)
+    {
         var files = new List<string>();
-        foreach (var (n, markdown) in r.Feedback)
+        foreach (var (n, markdown) in feedback)
         {
             string name = speakerNames.GetValueOrDefault(n, $"Speaker {n}");
-            string path = Path.Combine(folder, $"{p}_feedback_{date}_{n:00}_{SafeFileName(name)}.html");
+            string path = Path.Combine(folder, $"{prefix}_{n:00}_{SafeFileName(name)}.html");
             File.WriteAllText(path, FeedbackHtml.Render(name, created, markdown), Encoding.UTF8);
             files.Add(path);
         }
+        return files;
+    }
 
-        return new ResultView(p, r.Model, created, r.Script, scriptPath, files, slidesPath);
+    /// <summary>
+    /// Results saved while the model glued its ===FEEDBACK N=== markers to the text were stored whole
+    /// as the script, with no feedback files. Split such a script again (the slides file is kept).
+    /// Returns the repaired view, or the same view when nothing needed repair.
+    /// </summary>
+    public static ResultView RepairUnsplit(ResultView view, IReadOnlyDictionary<int, string> speakerNames)
+    {
+        var m = ScriptName.Match(Path.GetFileName(view.ScriptPath));
+        if (!m.Success || view.FeedbackFiles.Count > 0) return view;
+
+        var parts = LlmService.Split(view.Script);
+        if (parts.Feedback.Count == 0 || string.IsNullOrWhiteSpace(parts.Script)) return view;
+
+        string folder = Path.GetDirectoryName(view.ScriptPath)!;
+        string prefix = $"{m.Groups["provider"].Value}_feedback_{m.Groups["date"].Value}";
+        var files = WriteFeedback(folder, prefix, view.Created, parts.Feedback, speakerNames);
+        File.WriteAllText(view.ScriptPath, parts.Script, Encoding.UTF8);
+        File.SetLastWriteTime(view.ScriptPath, view.Created); // keep "newer recordings" detection unchanged
+        return view with { Script = parts.Script, FeedbackFiles = files };
     }
 
     /// <summary>The newest evaluation saved in <paramref name="folder"/>, or null.</summary>

@@ -262,6 +262,8 @@ public sealed class SettingsService
         if (!defaults.Any(d => string.Equals(d.Name, Current.SelectedProvider, StringComparison.OrdinalIgnoreCase)))
             Current.SelectedProvider = AppSettings.GeminiName;
 
+        NormalizeLineBreaks(Current);
+
         // An untouched earlier default prompt asked for one combined analysis; upgrade it to per-speaker feedback.
         if (AppSettings.IsLegacyDefaultTemplate(Current.UserPromptTemplate))
             Current.UserPromptTemplate = AppSettings.DefaultUserPromptTemplate;
@@ -271,8 +273,23 @@ public sealed class SettingsService
             gemini.Model = AppSettings.DefaultGeminiModel;
     }
 
+    /// <summary>
+    /// WinUI TextBoxes return line breaks as a bare "\r". Sent to the LLM like that, the prompt's
+    /// marker lines (===FEEDBACK 1===) are no longer on their own lines, and the model glues them
+    /// to the text, so the answer cannot be split. Store prompts with "\n" only.
+    /// </summary>
+    private static void NormalizeLineBreaks(AppSettings s)
+    {
+        s.SystemPrompt = Lf(s.SystemPrompt);
+        s.UserPromptTemplate = Lf(s.UserPromptTemplate);
+        s.WhisperPrompt = Lf(s.WhisperPrompt);
+    }
+
+    internal static string Lf(string? text) => (text ?? "").Replace("\r\n", "\n").Replace('\r', '\n');
+
     public void Save(AppSettings settings)
     {
+        NormalizeLineBreaks(settings);
         Directory.CreateDirectory(AppDataFolder);
         File.WriteAllText(SettingsPath, JsonSerializer.Serialize(settings, JsonOptions));
         Current = settings;
