@@ -71,5 +71,27 @@ public sealed class Speaker : ObservableBase
         set => Set(ref _status, value);
     }
 
+    private TimeSpan _duration;
+
+    /// <summary>Total speech length timed with Start/Stop (all takes of this speaker).</summary>
+    public TimeSpan Duration
+    {
+        get => _duration;
+        set
+        {
+            if (Set(ref _duration, value))
+            {
+                OnPropertyChanged(nameof(DurationLabel));
+                OnPropertyChanged(nameof(HasDuration));
+            }
+        }
+    }
+
+    public bool HasDuration => Duration > TimeSpan.Zero;
+
+    public string DurationLabel => HasDuration ? FormatDuration(Duration) : "";
+
+    public static string FormatDuration(TimeSpan t) => $"{(int)t.TotalMinutes:00}:{t.Seconds:00}";
+
     public string DisplayName => string.IsNullOrWhiteSpace(Name) ? $"Speaker {Index}" : Name.Trim();
 }
