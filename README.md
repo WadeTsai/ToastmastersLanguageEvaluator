@@ -1,4 +1,4 @@
-# ToastmastersLanguangeEvaluator
+# ToastmastersLanguageEvaluator
 Generating the script of Language Evaluation automatically, leveraging the STT and LLM.
 
 A Windows desktop app (.NET 10 + WinUI 3 + Whisper.net on an NVIDIA GPU) for the **Language Evaluator** role
