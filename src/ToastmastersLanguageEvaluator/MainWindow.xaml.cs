@@ -142,6 +142,30 @@ public sealed partial class MainWindow : Window
             if (scrollToEnd) ScrollTranscriptToEnd();
         }
         WordCountText.Text = sp == null ? "" : $"{CountWords(text)} words";
+        UpdateSpeechTimer();
+    }
+
+    /// <summary>
+    /// While recording, shows the live time of the speaker being recorded (earlier takes included);
+    /// otherwise shows the timed length of the selected speaker.
+    /// </summary>
+    private void UpdateSpeechTimer()
+    {
+        var rec = _recSpeaker;
+        if (rec != null)
+        {
+            SpeechTimerText.Text = Speaker.FormatDuration(rec.Duration + _recClock.Elapsed);
+            SpeechTimerLabel.Text = $"● {rec.DisplayName}";
+            SpeechTimerText.Foreground = (Brush)Application.Current.Resources["SystemFillColorCriticalBrush"];
+            SpeechTimerIcon.Foreground = SpeechTimerText.Foreground;
+            return;
+        }
+
+        var sp = _selected;
+        SpeechTimerText.Text = Speaker.FormatDuration(sp?.Duration ?? TimeSpan.Zero);
+        SpeechTimerLabel.Text = sp == null ? "" : sp.HasDuration ? $"Speech length — {sp.DisplayName}" : "Press Start to time the speech";
+        SpeechTimerText.Foreground = (Brush)Application.Current.Resources["TextFillColorPrimaryBrush"];
+        SpeechTimerIcon.Foreground = (Brush)Application.Current.Resources["TextFillColorSecondaryBrush"];
     }
 
     private void TranscriptBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -210,6 +234,7 @@ public sealed partial class MainWindow : Window
     {
         if (_recSpeaker == null) return;
         _recSpeaker.Status = $"● REC {_recClock.Elapsed:mm\\:ss}  →  {Path.GetFileName(_recBasePath)}.mp3";
+        UpdateSpeechTimer();
         LevelMeter.Value = _level;
         _level *= 0.8f;
     }
@@ -226,7 +251,10 @@ public sealed partial class MainWindow : Window
         if (sp == null || _recorder == null || _transcriber == null) return;
 
         _recTimer.Stop();
+        _recClock.Stop();
         var duration = _recClock.Elapsed;
+        sp.Duration += duration;          // speech length shown before the name
+        _recClock = new Stopwatch();      // the timer now shows sp.Duration only
         sp.IsRecording = false;           // disables Stop
         sp.Status = "Finishing transcription…";
 
@@ -506,13 +534,14 @@ public sealed partial class MainWindow : Window
 
         if (_recSpeaker != null)
         {
+            _recSpeaker.Duration += _recClock.Elapsed;
             try { await _recorder!.StopAsync(); } catch { }
             _recorder?.Dispose();
         }
         SaveSession();
     }
 
-    private sealed record SessionSpeaker(string Name, string Transcript);
+    private sealed record SessionSpeaker(string Name, string Transcript, double DurationSeconds = 0);
 
     /// <summary>Keeps today's speakers/transcripts so an accidental close does not lose them.</summary>
     private void SaveSession()
@@ -520,7 +549,7 @@ public sealed partial class MainWindow : Window
         try
         {
             Directory.CreateDirectory(TodayFolder);
-            var data = _speakers.Select(s => new SessionSpeaker(s.Name, s.Transcript)).ToList();
+            var data = _speakers.Select(s => new SessionSpeaker(s.Name, s.Transcript, Math.Round(s.Duration.TotalSeconds, 1))).ToList();
             File.WriteAllText(SessionFile, JsonSerializer.Serialize(data, new JsonSerializerOptions { WriteIndented = true }));
         }
         catch { /* best effort */ }
@@ -532,7 +561,8 @@ public sealed partial class MainWindow : Window
         {
             if (!File.Exists(SessionFile)) return;
             var data = JsonSerializer.Deserialize<List<SessionSpeaker>>(File.ReadAllText(SessionFile));
-            foreach (var s in data ?? []) AddSpeaker(s.Name, s.Transcript);
+            foreach (var s in data ?? [])
+                AddSpeaker(s.Name, s.Transcript).Duration = TimeSpan.FromSeconds(Math.Max(0, s.DurationSeconds));
         }
         catch { /* ignore corrupt session */ }
     }

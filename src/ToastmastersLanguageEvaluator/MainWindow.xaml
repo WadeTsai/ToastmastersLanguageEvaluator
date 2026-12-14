@@ -72,7 +72,7 @@
                         <DataTemplate x:DataType="models:Speaker">
                             <Grid Padding="0,8" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions>
-                                    <ColumnDefinition Width="28" />
+                                    <ColumnDefinition Width="Auto" MinWidth="28" />
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                     <ColumnDefinition Width="Auto" />
@@ -83,7 +83,18 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <TextBlock Text="{x:Bind IndexLabel, Mode=OneWay}" VerticalAlignment="Center" />
+                                <!-- Index + timed speech length (shown after Stop) -->
+                                <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                                    <TextBlock Text="{x:Bind IndexLabel, Mode=OneWay}" MinWidth="20" VerticalAlignment="Center" />
+                                    <Border Visibility="{x:Bind HasDuration, Mode=OneWay}"
+                                            Background="{ThemeResource AccentFillColorDefaultBrush}"
+                                            CornerRadius="4" Padding="6,2" VerticalAlignment="Center"
+                                            ToolTipService.ToolTip="Speech length">
+                                        <TextBlock Text="{x:Bind DurationLabel, Mode=OneWay}" FontFamily="Consolas"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                                    </Border>
+                                </StackPanel>
                                 <TextBox Grid.Column="1" PlaceholderText="Speaker name"
                                          Text="{x:Bind Name, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                          IsEnabled="{x:Bind CanStart, Mode=OneWay}" />
@@ -130,6 +141,7 @@
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                 </Grid.RowDefinitions>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -147,7 +159,21 @@
                          ScrollViewer.VerticalScrollBarVisibility="Auto"
                          PlaceholderText="Select a speaker and press Start. The speech-to-text result appears here in real time. You can correct obvious recognition mistakes after the recording is stopped."
                          TextChanged="TranscriptBox_TextChanged" />
-                <TextBlock x:Name="WordCountText" Grid.Row="2" Style="{StaticResource CaptionTextBlockStyle}"
+                <!-- Speech timer: runs live from Start to Stop -->
+                <Border x:Name="SpeechTimerPanel" Grid.Row="2" Padding="16,8" CornerRadius="8"
+                        BorderThickness="1"
+                        BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
+                        Background="{ThemeResource CardBackgroundFillColorDefaultBrush}">
+                    <StackPanel Orientation="Horizontal" Spacing="16" HorizontalAlignment="Center">
+                        <FontIcon x:Name="SpeechTimerIcon" Glyph="&#xE916;" FontSize="28" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SpeechTimerText" Text="00:00" FontSize="48" FontFamily="Consolas"
+                                   FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <TextBlock x:Name="SpeechTimerLabel" VerticalAlignment="Center" MaxWidth="260"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                </Border>
+                <TextBlock x:Name="WordCountText" Grid.Row="3" Style="{StaticResource CaptionTextBlockStyle}"
                            Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
             </Grid>
         </Grid>
